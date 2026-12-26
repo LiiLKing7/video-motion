@@ -13,17 +13,17 @@ main{display:grid;place-items:center;height:100vh;height:100dvh;position:relativ
  position:absolute;bottom:max(20px,env(safe-area-inset-bottom),var(--film-bottom,0px));
  width:min(366px,calc(100vw - 42px),max(252px,var(--movie-width,366px) - 38px));
  transition:opacity .24s,transform .34s cubic-bezier(.2,.84,.24,1);
- color:#fff;--tint:rgba(17,19,26,.39);--track:#ffffff4a;--hover:#ffffff2b;
+ color:#fff;--tint:rgba(12,15,24,.22);--track:#ffffff4a;--hover:#ffffff2b;
  --edge:#ffffff78;--rim:#ffffffb0;--depth:#05112739;--menu:#17192299;
 }
-#controls.light{
- color:#15161a;--tint:rgba(255,255,255,.52);--track:#181e292b;--hover:#0000000d;
+#deck.light,#extras.light{
+ color:#15161a;--tint:rgba(255,255,255,.23);--track:#181e292b;--hover:#0000000d;
  --edge:#ffffffc9;--rim:white;--depth:#24334d22;--menu:#ffffffa8;
 }
 #deck,#extras{
  position:relative;isolation:isolate;overflow:hidden;
- background:var(--tint);border-radius:50px;
- -webkit-backdrop-filter:blur(15px) saturate(160%);backdrop-filter:blur(15px) saturate(160%);
+ background:none;border-radius:50px;
+
  box-shadow:0 0 0 .6px #0c17261f,0 4px 16px var(--depth),0 1px 3px #12142712;
  transition:background-color .25s;
 }
@@ -32,7 +32,18 @@ main{display:grid;place-items:center;height:100vh;height:100dvh;position:relativ
  box-shadow:inset 0 .9px 1px var(--rim),inset 0 -.7px 1px var(--edge),inset 1px 0 2px #ffffff63,inset -1px 0 2px #ffffff44;
  background:radial-gradient(ellipse 30% 34% at var(--x,20%) 0%,#fff5,transparent),linear-gradient(160deg,#ffffff17,transparent 44%,#ffffff09);
 }
-#deck>.ll-bg{opacity:.37;mix-blend-mode:soft-light}
+
+.lens{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-3;filter:saturate(1.24) blur(.42px)}
+#deck>.ll-bg{opacity:.34;mix-blend-mode:soft-light;z-index:-2}
+#deck::before,#extras::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:
+ radial-gradient(ellipse 27% 130% at var(--x,22%) -65%,#ffffff60,transparent),
+ linear-gradient(180deg,transparent 4%,var(--tint) 33% 67%,transparent 96%)}
+#deck .lens{border-radius:inherit}
+#extras .lens{filter:saturate(1.15) blur(1.8px)}
+#extras::before{background:var(--menu)}
+#deck nav{filter:drop-shadow(0 1px 1px #0003)}
+#deck.light nav{filter:drop-shadow(0 1px 1px #fff8)}
+
 #deck nav{--ll-radius:40px;position:relative;display:flex;align-items:center;gap:0;height:44px;padding:0 6px;
  background:transparent;box-shadow:none;backdrop-filter:none}
 .hide #controls{opacity:0;pointer-events:none;transform:translateY(5px)}
@@ -56,7 +67,7 @@ svg{fill:currentColor;width:17px;height:17px}
 #seek::-moz-range-track{background:var(--track);height:var(--thickness);border-radius:8px}
 #seek::-moz-range-progress{background:currentColor;height:var(--thickness);border-radius:8px}
 #seek::-moz-range-thumb{width:8px;height:8px;border:none;border-radius:50%;background:currentColor}
-#extras{position:absolute;bottom:calc(100% + 9px);right:0;width:min(224px,100%);padding:12px 13px 9px;border-radius:22px;background-color:var(--menu);transform-origin:87% 105%;animation:emerge .21s cubic-bezier(.22,.9,.23,1.05)}
+#extras{position:absolute;bottom:calc(100% + 9px);right:0;width:min(224px,100%);padding:12px 13px 9px;border-radius:22px;transform-origin:87% 105%;animation:emerge .21s cubic-bezier(.22,.9,.23,1.05)}
 @keyframes emerge{from{opacity:0;transform:scale(.88) translateY(4px)}}
 #extras[hidden]{display:none}
 .info,.options{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -100,28 +111,111 @@ $('deck').onpointermove=e=>{
  const box=$('deck').getBoundingClientRect();
  $('deck').style.setProperty('--x',100*(e.clientX-box.left)/box.width+'%');
 };
-// Sample only the rendered strip underneath the controls, including letterbox margins.
-const swatch=document.createElement('canvas');
-swatch.width=12;
-swatch.height=3;
-const probe=swatch.getContext('2d',{willReadFrequently:true});
-let nextSample=0;
-function adjustGlass(){
- const now=performance.now();
- if(playing && (now<nextSample || $('stage').classList.contains('hide')))return;
- nextSample=now+240;
- const bounds=$('deck').getBoundingClientRect();
- const screen=canvas.getBoundingClientRect();
- const dx=12/bounds.width,dy=3/bounds.height;
- probe.fillStyle='#08090b';
- probe.fillRect(0,0,12,3);
- probe.drawImage(canvas,(screen.x-bounds.x)*dx,(screen.y-bounds.y)*dy,screen.width*dx,screen.height*dy);
- const pixels=probe.getImageData(0,0,12,3).data;
- let tone=0;
- for(let k=0;k<pixels.length;k+=4)tone+=pixels[k]*.2126+pixels[k+1]*.7152+pixels[k+2]*.0722;
- const classes=$('controls').classList;
- classes.toggle('light',tone/36>(classes.contains('light')?127:160));
+// A live, rounded lens. Rebuild its ray map only when the panel geometry changes.
+class VideoLens {
+ constructor(host,radius) {
+  this.host=host;
+  this.radius=radius;
+  this.surface=document.createElement('canvas');
+  this.surface.className='lens';
+  this.surface.setAttribute('aria-hidden','true');
+  host.prepend(this.surface);
+  this.output=this.surface.getContext('2d',{alpha:false});
+  this.source=document.createElement('canvas');
+  this.input=this.source.getContext('2d',{alpha:false,willReadFrequently:true});
+  this.nextTone=0;
+ }
+ resize(w,h,scale) {
+  this.surface.width=w;
+  this.surface.height=h;
+  const pad=Math.ceil(14*scale);
+  this.pad=pad;
+  this.source.width=w+2*pad;
+  this.source.height=h+2*pad;
+  this.pixels=this.output.createImageData(w,h);
+  const radius=Math.min(this.radius*scale,w/2,h/2);
+  const map=this.map=new Float32Array(w*h*6);
+  const span=this.source.width;
+  for(let y=0;y<h;y++){
+   for(let x=0;x<w;x++){
+    const px=x+.5-w/2,py=y+.5-h/2;
+    const qx=Math.abs(px)-w/2+radius,qy=Math.abs(py)-h/2+radius;
+    const vx=Math.max(qx,0),vy=Math.max(qy,0);
+    const len=Math.hypot(vx,vy);
+    const depth=Math.max(0,radius-len-Math.min(0,Math.max(qx,qy)))/scale;
+    const nx=Math.sign(px)*(len?vx/len:Number(qx>qy));
+    const ny=Math.sign(py)*(len?vy/len:Number(qy>=qx));
+    // Snell refraction through the bevel, with a shallow convex centre.
+    const slope=Math.max(0,1-depth/14);
+    const incident=Math.asin(Math.min(.998,slope**1.45));
+    const bend=incident-Math.asin(Math.sin(incident)/1.47);
+    const shift=scale*(Math.tan(bend)*23+2.5*slope);
+    const ax=x+pad-nx*shift-px*(.07+.15*slope**2);
+    const ay=y+pad-ny*shift-py*.17;
+    const ix=Math.floor(ax),iy=Math.floor(ay);
+    const offset=(y*w+x)*6;
+    const bevel=Math.exp(-depth*.49);
+    const ridge=Math.exp(-(((depth-3.4)/1.75)**2));
+    const light=Math.pow(Math.abs(nx*.51+ny*.86),5);
+    map[offset]=4*(iy*span+ix);
+    map[offset+1]=ax-ix;
+    map[offset+2]=ay-iy;
+    map[offset+3]=4*(Math.round(nx*1.4*scale*slope**3)+span*Math.round(ny*1.4*scale*slope**3));
+    map[offset+4]=1-.26*ridge-.15*bevel;
+    map[offset+5]=bevel*(28+100*light)+ridge*(7+13*light);
+   }
+  }
+ }
+ paint(screen,force) {
+  const box=this.host.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  const scale=Math.min(1.5,Math.max(1,devicePixelRatio));
+  const w=Math.round(box.width*scale),h=Math.round(box.height*scale);
+  if(this.surface.width!==w||this.surface.height!==h||!this.map)this.resize(w,h,scale);
+  const span=this.source.width,rows=this.source.height;
+  const g=this.input;
+  g.fillStyle='#08090b';
+  g.fillRect(0,0,span,rows);
+  g.drawImage(canvas,(screen.x-box.x)*scale+this.pad,(screen.y-box.y)*scale+this.pad,
+              screen.width*scale,screen.height*scale);
+  const input=g.getImageData(0,0,span,rows).data;
+  const now=performance.now();
+  if(force||now>=this.nextTone){
+   let total=0,count=0;
+   for(let y=this.pad+3;y<this.pad+h;y+=7){
+    for(let x=this.pad+3;x<this.pad+w;x+=9){
+     const k=(y*span+x)*4;
+     total+=input[k]*.213+input[k+1]*.715+input[k+2]*.072;
+     count++;
+    }
+   }
+   this.host.classList.toggle('light',total/count>(this.host.classList.contains('light')?124:157));
+   this.nextTone=now+180;
+  }
+  const out=this.pixels.data,map=this.map;
+  const row=4*span;
+  for(let i=0,j=0;i<out.length;i+=4,j+=6){
+   const base=map[j],fx=map[j+1],fy=map[j+2],fringe=map[j+3];
+   for(let c=0;c<3;c++){
+    const k=base+(c-1)*fringe+c;
+    const top=input[k]*(1-fx)+input[k+4]*fx;
+    const bottom=input[k+row]*(1-fx)+input[k+row+4]*fx;
+    out[i+c]=(top+(bottom-top)*fy)*map[j+4]+map[j+5];
+   }
+   out[i+3]=255;
+  }
+  this.output.putImageData(this.pixels,0,0);
+ }
 }
+const deckLens=new VideoLens($('deck'),22);
+const menuLens=new VideoLens($('extras'),22);
+function adjustGlass(){
+ if($('stage').classList.contains('hide'))return;
+ const screen=canvas.getBoundingClientRect();
+ deckLens.paint(screen,!playing);
+ if(!$('extras').hidden)menuLens.paint(screen,!playing);
+}
+
 function stamp(t){
  const sec=Math.max(0,Math.floor(t/1000));
  return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
@@ -209,12 +303,14 @@ function draw(f){
  $('n').textContent=(i+1)+' / '+N+' kadr';
 }
 function wake(){
- if($('stage').classList.contains('hide'))nextSample=0;
+ const refresh=$('stage').classList.contains('hide');
  $('stage').classList.remove('hide');clearTimeout(timer);
+ if(refresh)adjustGlass();
  if(playing)timer=setTimeout(()=>{if(playing&&$('extras').hidden&&!document.querySelector('#controls :focus-visible'))$('stage').classList.add('hide')},2100)
 }
 function menu(open){
  $('extras').hidden=!open;
+ if(open)adjustGlass();
  $('more').setAttribute('aria-expanded',String(open));
  wake();
 }
@@ -225,6 +321,8 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('extras').hidden){menu(false);$('more').focus()}
 });
+$('extras').addEventListener('animationend',adjustGlass);
+$('controls').addEventListener('transitionend',e=>{if(e.target===$('controls'))adjustGlass()});
 function resetClock(){epoch=performance.now();start=times[i]}
 function tick(t){
  if(!playing)return;
