@@ -32,5 +32,24 @@ function render(ctx, frame, ms, A, W, H) {
   fold(490,1080,[[0,'#ffe1a6'],[.16,'#ff9d67'],[.32,palette[4]],[.51,'#c13056'],[.64,'#662578'],[1,'#1d1a40']],2.5);
   fold(1170,630,[[0,'#9ee4fc'],[.23,'#338ae7'],[.48,palette[1]],[.78,palette[0]],[1,'#050723']],4.1);
   fold(930,1280,[[0,'#40aaff'],[.23,'#1073ce'],[.52,'#12346d'],[1,'#7bd5ff']],0);
+  ctx.save();
+  ctx.translate(350+170*Math.sin(a),1188);
+  ctx.rotate(-.52+.18*Math.sin(a));
+  const streak=ctx.createLinearGradient(-430,0,430,0);
+  for(const [offset,col] of [[0,'#040d35'],[.18,'#2065c7'],[.27,'#70edff'],[.30,'#eafffd'],
+      [.33,'#1cbcef'],[.37,'#2142bf'],[.43,'#191e68'],[.52,'#2d57bd'],[.6,'#9fa0ff'],
+      [.65,'#f6daff'],[.665,'#ffbd81'],[.71,'#ed6379'],[.81,'#6a206b'],[1,'#070822']]){
+    streak.addColorStop(offset,col);
+  }
+  ctx.beginPath();
+  ctx.moveTo(-980,-200);
+  ctx.bezierCurveTo(-320,-300,45,-105,275,-215);
+  ctx.bezierCurveTo(550,-340,800,-315,1100,-450);
+  ctx.lineTo(1100,1000);
+  ctx.lineTo(-980,1000);
+  ctx.closePath();
+  ctx.fillStyle=streak;
+  ctx.fill();
+  ctx.restore();
   ctx.restore();
 }

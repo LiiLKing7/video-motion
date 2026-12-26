@@ -1,5 +1,5 @@
 interface:
-  display_name: "Video Motion v5.1"
+  display_name: "Video Motion v5.2"
   short_description: "Videoni JSON va maxsus HTML animatsiyaga aylantirish"
   default_prompt: "$video-motion orqali videodagi harakat, animatsiya, o‘tish va effektlarni kadr va vaqti bilan JSONga yoz. Faqat shu JSON asosida grafikani noldan chizib, mustaqil HTML animatsiya yarat. Original bilan solishtir, tuzat va fayllarni ber."
 policy:
