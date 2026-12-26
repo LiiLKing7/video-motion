@@ -1,0 +1,3 @@
+# Optional OCR and visual review. Use a local Chromium browser or CHROME_PATH.
+rapidocr-onnxruntime>=1.3
+playwright>=1.40

@@ -2,7 +2,15 @@
 
 Reconstruct a supplied video as a timed JSON document and a standalone HTML animation. The host AI reads the source frames, authors the scenes and compares the results. Local tools extract timing, motion, visual samples and optional OCR.
 
-[Skill instructions](SKILL.md) · [Download v5.2](https://github.com/LiiLKing7/video-motion/archive/refs/tags/v5.2.0.zip)
+## One-line prompt
+
+Attach the video to a vision-capable coding assistant with GitHub access and paste this line.
+
+```text
+https://raw.githubusercontent.com/LiiLKing7/video-motion/main/SKILL.md dagi skillni yuklab, biriktirilgan videoga qo‘lla va tekshirilgan timeline.html, timeline.json hamda renderer.js fayllarini ber.
+```
+
+[Skill instructions](SKILL.md) · [Source package](https://github.com/LiiLKing7/video-motion/archive/refs/tags/v5.2.1.zip) · [Player demo and skill downloads](https://github.com/LiiLKing7/video-motion/releases/tag/v5.2.1)
 
 ## Liquid Glass player
 
@@ -20,6 +28,6 @@ Both Python and Node exporters verify the pinned player files against [player-lo
 
 ## Using the skill
 
-Attach the package and a clip to a vision-capable coding assistant and ask it to follow SKILL.md. Python 3.10+, NumPy and OpenCV support the analysis path. Optional tools include ffprobe for presentation timestamps, RapidOCR or Tesseract for reading text, and Playwright with Chromium for paired review. Inspect generated and source frames together before claiming a match.
+For hosts without GitHub access, attach the offline package and a clip. Python 3.10+, NumPy and OpenCV support the analysis path. Optional tools include ffprobe for presentation timestamps, RapidOCR or Tesseract for reading text, and Playwright with Chromium for paired review. Inspect generated and source frames together before claiming a match.
 
 The LiiLliquid library includes the rust-glass MIT license and Inter font license in its source. Preserve those notices in exported files.
